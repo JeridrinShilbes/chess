@@ -1,10 +1,12 @@
 #include "raylib.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 
 #define P1_COLOR GREEN
 #define P2_COLOR BLUE
+#define CAPTURE (Color){255,0,0,100}
 
 const int Tile=1024/8;
 
@@ -18,6 +20,7 @@ typedef struct{
     Color visual_print_parameter;
     Vec2 Pos;
     int type;
+    bool moved;
 }Piece;
 
 Piece P1Pieces[16];
@@ -37,17 +40,33 @@ int models[][256]={
 
 
 //global variables
-int currentpiece=-1;
+int currentpiece=0;
 //flags
 bool P1Turn=true;
+Vec2* ValidTiles;
+int ValidTilesHead=-1;
 
 
 
 //function prototyping
 int Indx(int x,int y){return y*8 +x;}
+void freeAllocation(int* board);
 void displayBoard();
 int* initPieces();
 void drawPieces();
+void handleMouseInput(int* board);
+void addToValidTiles(int id,int* board);
+void clearValidTile(){ValidTilesHead=-1;}
+bool isValidTilesEmpty(){return (ValidTilesHead==-1);}
+Piece* findPiece(int id,int player);
+void highlightValidTiles(int* board);
+bool isInValidTile(int x ,int y);
+bool checkCapturability(int id);
+bool checkBounds(int x,int y);
+void flipTurn(){
+    currentpiece=0;
+    P1Turn=!P1Turn;
+}
 
 
 
@@ -57,19 +76,29 @@ int main()
 {
     int* board=initPieces();
 	InitWindow(1024,1024,"Chess");
-	SetTargetFPS(60);
+	SetTargetFPS(200);
 	while(!WindowShouldClose())
 	{
+        handleMouseInput(board);
 		BeginDrawing();
 		ClearBackground(BLACK);
 		displayBoard();
+        highlightValidTiles(board);
+
+        if(IsKeyPressed(KEY_F))P1Turn=!P1Turn;
+
+
         drawPieces();
 		EndDrawing();
 	}
 	CloseWindow();
-    free(board);
+    freeAllocation(board);
 }
-
+void freeAllocation(int* board)
+{
+    free(board);
+    free(ValidTiles);
+}
 void displayBoard()
 {
 	for(int y=0;y<8;y++)
@@ -85,35 +114,36 @@ void displayBoard()
 int* initPieces()
 {
     int* out=(int*)calloc(64,sizeof(int));
+    ValidTiles=(Vec2*)malloc(64*sizeof(Vec2));
     //setting up pieces
     int id=1;
     for(int i=0;i<8;i++)
     {
         out[Indx(i,6)]=id;
-        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){i,6},0};
+        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){i,6},0,false};
     }
     int bishop_posx=2;
     for(int i=0;i<2;i++){
         out[Indx(bishop_posx,7)]=id;
-        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){bishop_posx,7},1};
+        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){bishop_posx,7},1,false};
         bishop_posx+=3;
     }
     int knight_pos_x=1;
     for(int i=0;i<2;i++){
         out[Indx(knight_pos_x,7)]=id;
-        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){knight_pos_x,7},2};
+        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){knight_pos_x,7},2,false};
         knight_pos_x+=5;
     }
     int rook_pos_x=0;
     for(int i=0;i<2;i++){
         out[Indx(rook_pos_x,7)]=id;
-        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){rook_pos_x,7},3};
+        P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){rook_pos_x,7},3,false};
         rook_pos_x=7;
     }
     out[Indx(3,7)]=id;
-    P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){3,7},4};
+    P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){3,7},4,false};
     out[Indx(4,7)]=id;
-    P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){4,7},5};
+    P1Pieces[P1PieceCount++]=(Piece){(id++),1,(P1_COLOR),(Vec2){4,7},5,false};
 
 
     id=-1;
@@ -121,33 +151,33 @@ int* initPieces()
     for(int i=0;i<8;i++)
     {
         out[Indx(i,1)]=id;
-        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){i,1},0};
+        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){i,1},0,false};
     }
     bishop_posx=2;
     for(int i=0;i<2;i++){
         out[Indx(bishop_posx,0)]=id;
-        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){bishop_posx,0},1};
+        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){bishop_posx,0},1,false};
         bishop_posx+=3;
     }
     knight_pos_x=1;
     for(int i=0;i<2;i++){
         out[Indx(knight_pos_x,0)]=id;
-        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){knight_pos_x,0},2};
+        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){knight_pos_x,0},2,false};
         knight_pos_x+=5;
     }
     rook_pos_x=0;
     for(int i=0;i<2;i++){
         out[Indx(rook_pos_x,0)]=id;
-        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){rook_pos_x,0},3};
+        P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){rook_pos_x,0},3,false};
         rook_pos_x=7;
     }
     out[Indx(3,0)]=id;
-    P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){3,0},4};
+    P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){3,0},4,false};
     out[Indx(4,0)]=id;
-    P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){4,0},5};
+    P2Pieces[P2PieceCount++]=(Piece){(id--),2,(P2_COLOR),(Vec2){4,0},5,false};
 
 
-    
+
     return out;
 }
 void drawPieces()
@@ -157,18 +187,26 @@ void drawPieces()
         Piece current=P1Pieces[i];
         int startx=current.Pos.x ;
         int starty=current.Pos.y ;
+        if(startx==-1 || starty==-1)continue;
         int* pmodel=models[current.type];
         int spriteTile=Tile/16;
+        bool isAValidTile=isInValidTile(startx,starty);
         for(int i=0;i<16;i++)
         {
             for(int j=0;j<16;j++)
             {
-                Color Bg=((starty%2 && (startx%2==0) ) || ((starty%2==0) && (startx%2)))?BLACK:WHITE;
                 if(pmodel[i*16 +j])
                 {
                     DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,current.visual_print_parameter);
                 }
-                else DrawRectangle((startx* Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,Bg);
+                else if(currentpiece==current.id){
+                    DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,YELLOW);
+                }else if(isAValidTile)
+                {
+                    DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,CAPTURE);
+                }
+
+
             }
         }
     }
@@ -177,19 +215,192 @@ void drawPieces()
         Piece current=P2Pieces[i];
         int startx=current.Pos.x ;
         int starty=current.Pos.y ;
+        if(startx==-1 || starty==-1)continue;
         int* pmodel=models[current.type];
         int spriteTile=Tile/16;
+        bool isAValidTile=isInValidTile(startx,starty);
         for(int i=0;i<16;i++)
         {
             for(int j=0;j<16;j++)
             {
-                Color Bg=((starty%2 && (startx%2==0) ) || ((starty%2==0) && (startx%2)))?BLACK:WHITE;
                 if(pmodel[i*16 +j])
                 {
                     DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,current.visual_print_parameter);
                 }
-                else DrawRectangle((startx* Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,Bg);
+                else if(currentpiece==current.id){
+                    DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,YELLOW);
+                }else if(isAValidTile)
+                {
+                    DrawRectangle((startx * Tile)+(j*spriteTile),(starty* Tile)+(i*spriteTile),spriteTile,spriteTile,CAPTURE);
+                }
             }
         }
     }
+}
+void handleMouseInput(int* board)
+{
+    if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+    {
+        Vector2 mouse=GetMousePosition();
+        if(mouse.x<0 || !(mouse.x<1024) || mouse.y<0 || !(mouse.y<1024))return;
+        Vec2 selectedTile=(Vec2) {mouse.x/Tile,mouse.y/Tile};
+        int selectedPieceId=board[Indx(selectedTile.x,selectedTile.y)];
+        if(selectedPieceId!=0 && (P1Turn&&selectedPieceId>0 || !P1Turn&&selectedPieceId<0))
+        {
+            currentpiece=selectedPieceId;
+            clearValidTile();
+            addToValidTiles(selectedPieceId,board);
+            printf("SelectedId:%d\n",selectedPieceId);
+        }
+        else if(selectedPieceId==0 && currentpiece!=0 && isInValidTile(mouse.x/Tile,mouse.y/Tile))
+        {
+            Piece* currentWorkingPiece=findPiece(currentpiece,(P1Turn)?1:2);
+            board[Indx(currentWorkingPiece->Pos.x,currentWorkingPiece->Pos.y)]=0;
+            currentWorkingPiece->Pos.x=mouse.x/Tile;
+            currentWorkingPiece->Pos.y=mouse.y/Tile;
+            board[Indx(currentWorkingPiece->Pos.x,currentWorkingPiece->Pos.y)]=currentWorkingPiece->id;
+            clearValidTile();
+            currentWorkingPiece->moved=true;
+            flipTurn();
+        }
+        else if(selectedPieceId!=0 && currentpiece!=0 && checkCapturability(selectedPieceId) && isInValidTile(mouse.x/Tile,mouse.y/Tile))
+        {
+            Piece* currentWorkingPiece=findPiece(currentpiece,(P1Turn)?1:2);
+            board[Indx(currentWorkingPiece->Pos.x,currentWorkingPiece->Pos.y)]=0;
+            currentWorkingPiece->Pos.x=mouse.x/Tile;
+            currentWorkingPiece->Pos.y=mouse.y/Tile;
+            board[Indx(currentWorkingPiece->Pos.x,currentWorkingPiece->Pos.y)]=currentWorkingPiece->id;
+            currentWorkingPiece->moved=true;
+            Piece* CapturingPiece=findPiece(selectedPieceId,(P1Turn)?2:1);
+            CapturingPiece->Pos.x=-1;
+            CapturingPiece->Pos.y=-1;
+            clearValidTile();
+            flipTurn();
+        }
+    }
+}
+Piece* findPiece(int id,int player)
+{
+    Piece* start=(player==1)?P1Pieces:P2Pieces;
+    int PieceCount=(player==1)?P1PieceCount:P2PieceCount;
+    int indx=0;
+    while(indx<PieceCount && start[indx].id!=id)indx++;
+    return start+indx;
+}
+void addToValidTiles(int id,int* board)
+{
+    if(currentpiece==0)return;
+    if((P1Turn && currentpiece<0) || (!P1Turn && currentpiece>0))return;
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);
+    printf("Selected Type:%d \n",selectedPiece->type);
+    int selectedPiece_type=selectedPiece->type;
+    if(selectedPiece_type==0)//for pawn
+    {
+        int movementForselectedPawn=(player==1)?-1:1;
+        int forwardY=selectedPiece->Pos.y+movementForselectedPawn;
+        if(board[Indx(selectedPiece->Pos.x,forwardY)]==0){
+            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY};
+            if(!selectedPiece->moved && board[Indx(selectedPiece->Pos.x,forwardY+movementForselectedPawn)]==0){
+                ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY+movementForselectedPawn};
+            }
+        }
+
+        if(selectedPiece->Pos.x!=7 && checkCapturability(board[Indx(selectedPiece->Pos.x+1,forwardY)]))
+        {
+            printf("capture detected on right\n");
+            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x+1,forwardY};
+        }
+        if(selectedPiece->Pos.x!=0 && checkCapturability(board[Indx(selectedPiece->Pos.x-1,forwardY)]))
+        {
+            printf("capture dectected on left");
+            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x-1,forwardY};
+        }
+    }
+    if(selectedPiece_type==1)
+    {
+        //four axis
+        int startx=selectedPiece->Pos.x;
+        int starty=selectedPiece->Pos.y;
+        int tempx=startx+1;
+        int tempy=starty-1;
+        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+        {
+            printf("added to the stack");
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+            tempx++;
+            tempy--;
+        }
+        if(checkCapturability(board[Indx(tempx,tempy)]))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+
+        tempx=startx-1;
+        tempy=starty-1;
+        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+        {
+            printf("added to the stack");
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+            tempx--;
+            tempy--;
+        }
+        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+        tempx=startx-1;
+        tempy=starty+1;
+        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+        {
+            printf("added to the stack");
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+            tempx--;
+            tempy++;
+        }
+        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+        tempx=startx+1;
+        tempy=starty+1;
+        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+        {
+            printf("added to the stack");
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+            tempx++;
+            tempy++;
+        }
+        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+    }
+}
+bool isInValidTile(int x ,int y)
+{
+    for(int i=0;i<=ValidTilesHead;i++)
+    {
+        Vec2 currentPeekedValidTile=ValidTiles[i];
+        if(x==currentPeekedValidTile.x && y==currentPeekedValidTile.y)return true;
+    }
+    return false;
+}
+void highlightValidTiles(int* board)
+{
+    for(int i=0;i<=ValidTilesHead;i++)
+    {
+        Vec2 currentValidTile=ValidTiles[i];
+        if(board[Indx(currentValidTile.x,currentValidTile.y)])continue;
+        DrawRectangle(currentValidTile.x*Tile,currentValidTile.y*Tile,Tile,Tile,RED);
+    }
+}
+//can the piece be captured in this turn will be used inside function to deduct capture
+bool checkCapturability(int id){
+    if(!id)return false;
+    return ((P1Turn && id<0) || (!P1Turn && id>0));
+}
+bool checkBounds(int x,int y)
+{
+    return (x<8 && x>=0) && (y<8 && y>=0);
 }
