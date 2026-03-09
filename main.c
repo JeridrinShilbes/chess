@@ -7,6 +7,7 @@
 #define P1_COLOR GREEN
 #define P2_COLOR BLUE
 #define CAPTURE (Color){255,0,0,100}
+#define VALID (Color){200,100,0,150}
 
 const int Tile=1024/8;
 
@@ -67,6 +68,12 @@ void flipTurn(){
     currentpiece=0;
     P1Turn=!P1Turn;
 }
+void ProcessPawn(int id,int* board);
+void ProcessBishop(int id,int* board);
+void ProcessKnight(int id,int* board);
+void ProcessRook(int id,int* board);
+void ProcessQueen(int id,int* board);
+void ProcessKing(int id,int* board);
 
 
 
@@ -297,84 +304,27 @@ void addToValidTiles(int id,int* board)
     int selectedPiece_type=selectedPiece->type;
     if(selectedPiece_type==0)//for pawn
     {
-        int movementForselectedPawn=(player==1)?-1:1;
-        int forwardY=selectedPiece->Pos.y+movementForselectedPawn;
-        if(board[Indx(selectedPiece->Pos.x,forwardY)]==0){
-            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY};
-            if(!selectedPiece->moved && board[Indx(selectedPiece->Pos.x,forwardY+movementForselectedPawn)]==0){
-                ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY+movementForselectedPawn};
-            }
-        }
-
-        if(selectedPiece->Pos.x!=7 && checkCapturability(board[Indx(selectedPiece->Pos.x+1,forwardY)]))
-        {
-            printf("capture detected on right\n");
-            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x+1,forwardY};
-        }
-        if(selectedPiece->Pos.x!=0 && checkCapturability(board[Indx(selectedPiece->Pos.x-1,forwardY)]))
-        {
-            printf("capture dectected on left");
-            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x-1,forwardY};
-        }
+        ProcessPawn(id,board);
     }
     if(selectedPiece_type==1)
     {
-        //four axis
-        int startx=selectedPiece->Pos.x;
-        int starty=selectedPiece->Pos.y;
-        int tempx=startx+1;
-        int tempy=starty-1;
-        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
-        {
-            printf("added to the stack");
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-            tempx++;
-            tempy--;
-        }
-        if(checkCapturability(board[Indx(tempx,tempy)]))
-        {
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-        }
-
-        tempx=startx-1;
-        tempy=starty-1;
-        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
-        {
-            printf("added to the stack");
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-            tempx--;
-            tempy--;
-        }
-        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
-        {
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-        }
-        tempx=startx-1;
-        tempy=starty+1;
-        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
-        {
-            printf("added to the stack");
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-            tempx--;
-            tempy++;
-        }
-        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
-        {
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-        }
-        tempx=startx+1;
-        tempy=starty+1;
-        while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
-        {
-            printf("added to the stack");
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-            tempx++;
-            tempy++;
-        }
-        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
-        {
-            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
-        }
+        ProcessBishop(id,board);
+    }
+    if(selectedPiece_type==2)
+    {
+        ProcessKnight(id,board);
+    }
+    if(selectedPiece_type==3)
+    {
+        ProcessRook(id,board);
+    }
+    if(selectedPiece_type==4)
+    {
+        ProcessQueen(id,board);
+    }
+    if(selectedPiece_type==5)
+    {
+        ProcessKing(id,board);
     }
 }
 bool isInValidTile(int x ,int y)
@@ -392,7 +342,7 @@ void highlightValidTiles(int* board)
     {
         Vec2 currentValidTile=ValidTiles[i];
         if(board[Indx(currentValidTile.x,currentValidTile.y)])continue;
-        DrawRectangle(currentValidTile.x*Tile,currentValidTile.y*Tile,Tile,Tile,RED);
+        DrawRectangle(currentValidTile.x*Tile,currentValidTile.y*Tile,Tile,Tile,VALID);
     }
 }
 //can the piece be captured in this turn will be used inside function to deduct capture
@@ -403,4 +353,183 @@ bool checkCapturability(int id){
 bool checkBounds(int x,int y)
 {
     return (x<8 && x>=0) && (y<8 && y>=0);
+}
+void ProcessPawn(int id,int* board)
+{
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);
+    
+    int movementForselectedPawn=(player==1)?-1:1;
+    int forwardY=selectedPiece->Pos.y+movementForselectedPawn;
+    if(board[Indx(selectedPiece->Pos.x,forwardY)]==0){
+        ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY};
+        if(!selectedPiece->moved && board[Indx(selectedPiece->Pos.x,forwardY+movementForselectedPawn)]==0){
+            ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x,forwardY+movementForselectedPawn};
+        }
+    }
+
+    if(selectedPiece->Pos.x!=7 && checkCapturability(board[Indx(selectedPiece->Pos.x+1,forwardY)]))
+    {
+        printf("capture detected on right\n");
+        ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x+1,forwardY};
+    }
+    if(selectedPiece->Pos.x!=0 && checkCapturability(board[Indx(selectedPiece->Pos.x-1,forwardY)]))
+    {
+        printf("capture dectected on left");
+        ValidTiles[++ValidTilesHead]=(Vec2){selectedPiece->Pos.x-1,forwardY};
+    }
+}
+void ProcessBishop(int id,int* board)
+{
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);
+    //four axis
+
+    //first quadrant diagonal
+    int startx=selectedPiece->Pos.x;
+    int starty=selectedPiece->Pos.y;
+    int tempx=startx+1;
+    int tempy=starty-1;
+    while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+    {
+        printf("added to the stack");
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        tempx++;
+        tempy--;
+    }
+    if(checkCapturability(board[Indx(tempx,tempy)]))
+    {
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+    }
+
+    //second quadrant diagonal movement
+    tempx=startx-1;
+    tempy=starty-1;
+    while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+    {
+        printf("added to the stack");
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        tempx--;
+        tempy--;
+    }
+    if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+    {
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+    }
+
+    //third quadrant diagnonal movement
+    tempx=startx-1;
+    tempy=starty+1;
+    while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+    {
+        printf("added to the stack");
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        tempx--;
+        tempy++;
+    }
+    if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+    {
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+    }
+
+    //fourth quadrant diagonal movement
+    tempx=startx+1;
+    tempy=starty+1;
+    while(checkBounds(tempx,tempy) && !board[Indx(tempx,tempy)])
+    {
+        printf("added to the stack");
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        tempx++;
+        tempy++;
+    }
+    if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+    {
+        ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+    }
+
+    //all basis covered for bishop
+}
+void ProcessKnight(int id,int* board)
+{
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);
+
+    Vec2 knight_movement[]={
+        (Vec2){1,-2},
+        (Vec2){-1,-2},
+        (Vec2){2,-1},
+        (Vec2){2,1},
+        (Vec2){1,2},
+        (Vec2){-1,2},
+        (Vec2){-2,-1},
+        (Vec2){-2,1},
+    };
+    for(int i=0;i<8;i++)
+    {
+        Vec2 current_movement_parameter=knight_movement[i];
+        Vec2 peeking_tile=(Vec2){selectedPiece->Pos.x+current_movement_parameter.x,selectedPiece->Pos.y+current_movement_parameter.y};
+        if(checkBounds(peeking_tile.x,peeking_tile.y) && (board[Indx(peeking_tile.x,peeking_tile.y)]==0 || checkCapturability(board[Indx(peeking_tile.x,peeking_tile.y)])))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){peeking_tile.x,peeking_tile.y};
+        }
+    }
+}
+void ProcessRook(int id,int* board)
+{
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);   
+    //moves in four cordinal directions
+    //dir one 
+    Vec2 Rook_Directions[]={
+        (Vec2){0,-1},
+        (Vec2){1,0},
+        (Vec2){0,1},
+        (Vec2){-1,0}
+    };
+    for(int i=0;i<4;i++)
+    {
+        Vec2 current_processing_direction=Rook_Directions[i];
+        int tempx=selectedPiece->Pos.x+current_processing_direction.x;
+        int tempy=selectedPiece->Pos.y+current_processing_direction.y;
+        while(checkBounds(tempx,tempy) && board[Indx(tempx,tempy)]==0)
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+            tempx+=current_processing_direction.x;
+            tempy+=current_processing_direction.y;
+        }
+        if(checkBounds(tempx,tempy) && checkCapturability(board[Indx(tempx,tempy)]))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+    }
+}
+void ProcessQueen(int id,int* board)
+{
+    ProcessBishop(id,board);
+    ProcessRook(id,board);
+}
+void ProcessKing(int id,int* board)
+{
+    int player=(P1Turn)?1:2;
+    Piece* selectedPiece=findPiece(id,player);   
+    Vec2 king_movements[]={
+        (Vec2){0,1},
+        (Vec2){1,0},
+        (Vec2){-1,0},
+        (Vec2){0,-1},
+        (Vec2){1,1},
+        (Vec2){1,-1},
+        (Vec2){-1,-1},
+        (Vec2){-1,1}
+    };
+    for(int i=0;i<8;i++)
+    {
+        Vec2 current_king_movement_parameter=king_movements[i];
+        int tempx=selectedPiece->Pos.x+current_king_movement_parameter.x;
+        int tempy=selectedPiece->Pos.y+current_king_movement_parameter.y;
+        if(checkBounds(tempx,tempy) && (board[Indx(tempx,tempy)]==0 || checkCapturability(board[Indx(tempx,tempy)])))
+        {
+            ValidTiles[++ValidTilesHead]=(Vec2){tempx,tempy};
+        }
+    }
 }
